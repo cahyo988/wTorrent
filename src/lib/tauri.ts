@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
 import type {
   AppSettings,
@@ -35,6 +36,13 @@ export async function pickTorrentFile(): Promise<string | null> {
     filters: [{ name: "Torrent files", extensions: ["torrent"] }],
   });
   return typeof picked === "string" ? picked : null;
+}
+
+/** Subscribes to files dropped on the window; resolves to an unsubscribe function. */
+export function onTorrentFileDrop(handler: (paths: string[]) => void): Promise<() => void> {
+  return getCurrentWebview().onDragDropEvent((event) => {
+    if (event.payload.type === "drop") handler(event.payload.paths);
+  });
 }
 
 export async function pickDownloadFolder(defaultPath?: string): Promise<string | null> {
