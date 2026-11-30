@@ -20,7 +20,7 @@ impl AppState {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn preview_torrent_file(state: State<'_, AppState>, path: String) -> Result<TorrentPreview, String> {
     state.engine.preview_torrent_file(&path)
 }
@@ -46,12 +46,12 @@ pub async fn add_magnet(
     state.engine.add_magnet(&uri, folder).await
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_torrents(state: State<'_, AppState>) -> TorrentListResponse {
     state.engine.list_torrents()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_torrent_details(state: State<'_, AppState>, id: usize) -> Result<TorrentDetails, String> {
     state.engine.get_torrent_details(id)
 }
@@ -84,22 +84,24 @@ pub async fn update_only_files(
     state.engine.update_only_files(id, file_indices).await
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn open_folder(path: String) -> Result<(), String> {
     let dir = existing_dir(&path)?;
-    std::process::Command::new("explorer")
+    // Absolute path: a bare "explorer" is looked up in the app folder before System32.
+    let windir = std::env::var_os("WINDIR").unwrap_or_else(|| "C:\\Windows".into());
+    std::process::Command::new(Path::new(&windir).join("explorer.exe"))
         .arg(dir)
         .spawn()
         .map(|_| ())
         .map_err(|e| format!("Cannot open folder: {e}"))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_settings(state: State<'_, AppState>) -> AppSettings {
     state.settings.load()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_settings(state: State<'_, AppState>, settings: AppSettings) -> Result<(), String> {
     state.settings.save(&settings)?;
     state.engine.apply_rate_limits(&settings);

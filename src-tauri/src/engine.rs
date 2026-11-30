@@ -93,7 +93,7 @@ impl TorrentEngine {
             &self.base_folder(output_folder),
             Some(&preview.name),
             preview.files.len(),
-        )?;
+        );
         let opts = AddTorrentOptions {
             output_folder: Some(folder.to_string_lossy().into_owned()),
             only_files,
@@ -109,30 +109,43 @@ impl TorrentEngine {
         output_folder: Option<String>,
     ) -> Result<TorrentSummary, String> {
         let uri = validate_magnet_uri(uri)?;
+        // list_only skips librqbit's duplicate check, so do it before the (slow) metadata lookup.
+        let hash = Magnet::parse(uri).ok().and_then(|m| m.as_id20());
+        if hash.is_some_and(|h| self.session.get(TorrentIdOrHash::Hash(h)).is_some()) {
+            return Err(ALREADY_ADDED.into());
+        }
         // Resolve metadata first so multi-file torrents get their own subfolder, same as .torrent adds.
-        let resolved = self
-            .session
-            .add_torrent(
-                AddTorrent::from_url(uri),
-                Some(AddTorrentOptions {
-                    list_only: true,
-                    ..Default::default()
-                }),
-            )
-            .await
-            .map_err(|e| format!("Failed to fetch magnet metadata: {e:#}"))?;
+        let lookup = async {
+            self.session
+                .add_torrent(
+                    AddTorrent::from_url(uri),
+                    Some(AddTorrentOptions {
+                        list_only: true,
+                        ..Default::default()
+                    }),
+                )
+                .await
+                .map_err(|e| format!("Failed to fetch magnet metadata: {e:#}"))
+        };
+        let resolved = with_timeout(
+            lookup,
+            MAGNET_METADATA_TIMEOUT,
+            "Timed out fetching magnet metadata: no peers answered. Try again later.",
+        )
+        .await?;
         let lo = match resolved {
             AddTorrentResponse::ListOnly(lo) => lo,
             AddTorrentResponse::AlreadyManaged(..) => return Err(ALREADY_ADDED.into()),
             AddTorrentResponse::Added(..) => return Err("Unexpected engine response".into()),
         };
+        ensure_safe_file_paths(&lo.info)?;
         let name = lo.info.name().map(|n| n.into_owned());
         let file_count = lo
             .info
             .iter_file_details()
             .filter(|f| !f.attrs().padding)
             .count();
-        let folder = output_dir_for(&self.base_folder(output_folder), name.as_deref(), file_count)?;
+        let folder = output_dir_for(&self.base_folder(output_folder), name.as_deref(), file_count);
         let opts = AddTorrentOptions {
             output_folder: Some(folder.to_string_lossy().into_owned()),
             only_files: lo.only_files,
@@ -276,6 +289,7 @@ impl TorrentEngine {
 }
 
 const ALREADY_ADDED: &str = "This torrent is already in your list";
+const MAGNET_METADATA_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5 * 60);
 
 fn summarize(id: usize, h: &ManagedTorrent, stats: &TorrentStats) -> TorrentSummary {
     let info_hash = h.info_hash().as_string();
@@ -351,16 +365,57 @@ pub fn validate_magnet_uri(uri: &str) -> Result<&str, String> {
 }
 
 /// Multi-file torrents go into `<base>/<torrent name>` like uTorrent; single files go straight into `base`.
-pub fn output_dir_for(base: &Path, name: Option<&str>, file_count: usize) -> Result<PathBuf, String> {
-    let Some(name) = name.filter(|n| !n.is_empty() && file_count > 1) else {
-        return Ok(base.to_path_buf());
-    };
-    let sub = Path::new(name);
-    // Torrent names are untrusted: refuse anything that could escape the chosen folder.
-    if !sub.components().all(|c| matches!(c, Component::Normal(_))) {
-        return Err(format!("Unsafe torrent name rejected: {name}"));
+pub fn output_dir_for(base: &Path, name: Option<&str>, file_count: usize) -> PathBuf {
+    match name.filter(|n| !n.is_empty() && file_count > 1) {
+        Some(name) => base.join(safe_folder_name(name)),
+        None => base.to_path_buf(),
     }
-    Ok(base.join(sub))
+}
+
+/// Torrent names are untrusted: turn one into a single Windows-valid path component.
+fn safe_folder_name(name: &str) -> String {
+    const RESERVED: [&str; 22] = [
+        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+        "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    ];
+    let mut s: String = name
+        .chars()
+        .map(|c| if c.is_control() || "<>:\"/\\|?*".contains(c) { '_' } else { c })
+        .collect();
+    // Windows drops trailing dots and spaces, which also turns "." and ".." into "".
+    s.truncate(s.trim_end_matches(['.', ' ']).len());
+    if s.is_empty() {
+        return "_".into();
+    }
+    let stem_len = s.find('.').unwrap_or(s.len());
+    if RESERVED.iter().any(|r| r.eq_ignore_ascii_case(&s[..stem_len])) {
+        s.insert(stem_len, '_');
+    }
+    s
+}
+
+/// librqbit only rejects ".." and separators; a drive prefix such as "C:x" would still
+/// make Windows write outside the download folder.
+fn ensure_safe_file_paths<B: AsRef<[u8]>>(
+    info: &librqbit::ValidatedTorrentMetaV1Info<B>,
+) -> Result<(), String> {
+    for d in info.iter_file_details().filter(|d| !d.attrs().padding) {
+        let path = d.filename.to_pathbuf();
+        if !path.components().all(|c| matches!(c, Component::Normal(_))) {
+            return Err(format!("Unsafe file path in torrent rejected: {}", path.display()));
+        }
+    }
+    Ok(())
+}
+
+async fn with_timeout<T>(
+    fut: impl std::future::Future<Output = Result<T, String>>,
+    limit: std::time::Duration,
+    message: &str,
+) -> Result<T, String> {
+    tokio::time::timeout(limit, fut)
+        .await
+        .unwrap_or_else(|_| Err(message.to_string()))
 }
 
 pub fn kbps_to_bps(kbps: Option<u64>) -> Option<NonZeroU32> {
@@ -385,6 +440,7 @@ fn parse_preview(bytes: &[u8]) -> Result<TorrentPreview, String> {
         .data
         .validate()
         .map_err(|e| format!("{INVALID}: {e}"))?;
+    ensure_safe_file_paths(&info)?;
     let files: Vec<TorrentPreviewFile> = info
         .iter_file_details()
         .enumerate()
@@ -452,16 +508,63 @@ mod tests {
     #[test]
     fn test_output_dir_for_puts_multi_file_torrents_in_named_subfolder() {
         let base = Path::new("D:/Downloads");
-        assert_eq!(output_dir_for(base, Some("Show S01"), 3).unwrap(), base.join("Show S01"));
-        assert_eq!(output_dir_for(base, Some("movie.mkv"), 1).unwrap(), base);
-        assert_eq!(output_dir_for(base, None, 3).unwrap(), base);
+        assert_eq!(output_dir_for(base, Some("Show S01"), 3), base.join("Show S01"));
+        assert_eq!(output_dir_for(base, Some("movie.mkv"), 1), base);
+        assert_eq!(output_dir_for(base, None, 3), base);
     }
 
     #[test]
-    fn test_output_dir_for_rejects_path_traversal_names() {
+    fn test_output_dir_for_keeps_hostile_names_inside_base() {
         let base = Path::new("D:/Downloads");
-        assert!(output_dir_for(base, Some("../evil"), 2).is_err());
-        assert!(output_dir_for(base, Some("C:/Windows"), 2).is_err());
+        for name in ["../evil", "C:/Windows", "a/../../b", "..", "C:evil"] {
+            let dir = output_dir_for(base, Some(name), 2);
+            assert_eq!(dir.parent(), Some(base), "{name:?} escaped to {dir:?}");
+            let leaf = dir.file_name().unwrap().to_string_lossy();
+            assert!(leaf != "." && leaf != "..", "{name:?} became {leaf:?}");
+        }
+    }
+
+    #[test]
+    fn test_output_dir_for_sanitizes_windows_forbidden_characters() {
+        let base = Path::new("D:/Downloads");
+        assert_eq!(output_dir_for(base, Some("Show: S01"), 2), base.join("Show_ S01"));
+        assert_eq!(output_dir_for(base, Some("a<b>c\"d|e?f*g"), 2), base.join("a_b_c_d_e_f_g"));
+        assert_eq!(output_dir_for(base, Some("Name. "), 2), base.join("Name"));
+        assert_eq!(output_dir_for(base, Some("CON"), 2), base.join("CON_"));
+    }
+
+    /// Minimal single-piece torrent; `info_body` is the bencoded info-dict content before "12:piece length".
+    fn crafted_torrent(dir: &Path, info_body: &str) -> String {
+        let mut bytes = format!("d4:infod{info_body}12:piece lengthi16384e6:pieces20:").into_bytes();
+        bytes.extend_from_slice(&[0u8; 20]);
+        bytes.extend_from_slice(b"ee");
+        let path = dir.join("crafted.torrent");
+        std::fs::write(&path, bytes).unwrap();
+        path.to_string_lossy().into_owned()
+    }
+
+    #[test]
+    fn test_preview_rejects_drive_prefixed_file_paths() {
+        let dir = TempDir::new().unwrap();
+        let ok = crafted_torrent(dir.path(), "6:lengthi10e4:name6:ok.txt");
+        assert!(read_torrent_preview(&ok).is_ok(), "control torrent must parse");
+
+        let single = crafted_torrent(dir.path(), "6:lengthi10e4:name10:C:evil.txt");
+        assert!(read_torrent_preview(&single).unwrap_err().contains("Unsafe"));
+
+        let multi = crafted_torrent(
+            dir.path(),
+            "5:filesld6:lengthi10e4:pathl3:sub10:C:evil.txteee4:name4:Pack",
+        );
+        assert!(read_torrent_preview(&multi).unwrap_err().contains("Unsafe"));
+    }
+
+    #[tokio::test]
+    async fn test_with_timeout_gives_up_on_a_stuck_future() {
+        let stuck = std::future::pending::<Result<u8, String>>();
+        let err = with_timeout(stuck, Duration::from_millis(10), "timed out").await.unwrap_err();
+        assert_eq!(err, "timed out");
+        assert_eq!(with_timeout(async { Ok(7) }, Duration::from_secs(1), "x").await, Ok(7));
     }
 
     #[test]
@@ -580,6 +683,9 @@ mod tests {
 
         // Re-adding the same torrent is reported, not silently duplicated.
         assert!(engine.add_torrent_file(tf.to_str().unwrap(), None, None).await.is_err());
+        // A magnet for it is rejected up front, before any metadata lookup.
+        let magnet = format!("magnet:?xt=urn:btih:{}", added.info_hash);
+        assert_eq!(engine.add_magnet(&magnet, None).await.unwrap_err(), ALREADY_ADDED);
 
         // Existing data is hash-checked; wait for it to finish initializing.
         let mut status = TorrentStatus::Checking;

@@ -69,6 +69,12 @@ export function countByFilter(torrents: TorrentSummary[]): Record<StatusFilter, 
   };
 }
 
+/** Display name (dn=) of a magnet link, else its info hash. */
+export function magnetLabel(uri: string): string {
+  const params = new URLSearchParams(uri.slice(uri.indexOf("?") + 1));
+  return params.get("dn") || (params.get("xt") ?? uri).replace(/^urn:btih:/i, "");
+}
+
 export const STATUS_LABEL: Record<TorrentStatus, string> = {
   downloading: "Downloading",
   seeding: "Seeding",

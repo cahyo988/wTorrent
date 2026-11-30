@@ -8,7 +8,8 @@ import AddTorrentModal from "./components/AddTorrentModal";
 import AddMagnetModal from "./components/AddMagnetModal";
 import RemoveTorrentModal from "./components/RemoveTorrentModal";
 import SettingsModal from "./components/SettingsModal";
-import { countByFilter, filterTorrents } from "./lib/format";
+import { Loader2 } from "lucide-react";
+import { countByFilter, filterTorrents, magnetLabel } from "./lib/format";
 import { onTorrentFileDrop, pickTorrentFile, torrentApi } from "./lib/tauri";
 import type {
   AppSettings,
@@ -49,7 +50,9 @@ export default function App() {
   const [query, setQuery] = useState("");
   const [modal, setModal] = useState<ModalState>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [pendingMagnets, setPendingMagnets] = useState<{ key: number; label: string }[]>([]);
   const toastSeq = useRef(0);
+  const pendingSeq = useRef(0);
   const selectedRef = useRef<number | null>(null);
   selectedRef.current = selectedId;
 
@@ -191,12 +194,17 @@ export default function App() {
 
   const confirmMagnet = (uri: string, folder: string) => {
     setModal(null);
-    toast("Fetching magnet metadata… the torrent appears once it is found.");
-    // Not awaited: metadata lookup can take a while and must not block the UI.
+    const pending = { key: ++pendingSeq.current, label: magnetLabel(uri) };
+    setPendingMagnets((p) => [...p, pending]);
+    // Not awaited: metadata lookup can take minutes and must not block the UI.
     void run(async () => {
-      const t = await torrentApi.addMagnet(uri, folder);
-      toast(`Added ${t.name}`);
-      setSelectedId(t.id);
+      try {
+        const t = await torrentApi.addMagnet(uri, folder);
+        toast(`Added ${t.name}`);
+        setSelectedId(t.id);
+      } finally {
+        setPendingMagnets((p) => p.filter((x) => x.key !== pending.key));
+      }
     });
   };
 
@@ -243,6 +251,20 @@ export default function App() {
           onSearchChange={setQuery}
         />
         <main className="flex min-w-0 flex-1 flex-col">
+          {pendingMagnets.length > 0 && (
+            <ul
+              role="status"
+              className="border-b border-zinc-200 bg-amber-50 px-3 py-1 text-amber-800 dark:border-zinc-800 dark:bg-amber-950/40 dark:text-amber-300"
+            >
+              {pendingMagnets.map((m) => (
+                <li key={m.key} className="flex items-center gap-2 truncate">
+                  <Loader2 size={13} className="shrink-0 animate-spin" />
+                  <span>Fetching metadata:</span>
+                  <span className="truncate font-medium">{m.label}</span>
+                </li>
+              ))}
+            </ul>
+          )}
           <TorrentTable
             torrents={visible}
             selectedId={selectedId}

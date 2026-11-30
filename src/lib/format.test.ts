@@ -6,6 +6,7 @@ import {
   formatEta,
   formatProgress,
   formatSpeed,
+  magnetLabel,
 } from "./format";
 import type { TorrentStatus, TorrentSummary } from "../types/torrent";
 
@@ -99,4 +100,10 @@ describe("filterTorrents / countByFilter", () => {
       paused: 1,
     });
   });
+});
+
+test("magnetLabel prefers the display name and falls back to the hash", () => {
+  const hash = "0123456789abcdef0123456789abcdef01234567";
+  expect(magnetLabel(`magnet:?xt=urn:btih:${hash}&dn=Big+Buck%20Bunny`)).toBe("Big Buck Bunny");
+  expect(magnetLabel(`magnet:?xt=urn:btih:${hash}`)).toBe(hash);
 });
