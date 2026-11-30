@@ -68,3 +68,15 @@ export function countByFilter(torrents: TorrentSummary[]): Record<StatusFilter, 
     paused: count("paused"),
   };
 }
+
+export const STATUS_LABEL: Record<TorrentStatus, string> = {
+  downloading: "Downloading",
+  seeding: "Seeding",
+  paused: "Paused",
+  completed: "Completed",
+  checking: "Checking",
+  error: "Error",
+};
+
+export const canResume = (t: TorrentSummary) => t.status === "paused" || t.status === "error";
+export const canPause = (t: TorrentSummary) => !canResume(t);
