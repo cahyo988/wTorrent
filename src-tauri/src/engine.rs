@@ -278,6 +278,23 @@ impl TorrentEngine {
 const ALREADY_ADDED: &str = "This torrent is already in your list";
 
 fn summarize(id: usize, h: &ManagedTorrent, stats: &TorrentStats) -> TorrentSummary {
+    let info_hash = h.info_hash().as_string();
+    summary_from_stats(
+        id,
+        h.name().unwrap_or_else(|| info_hash.clone()),
+        info_hash,
+        h.output_folder().to_string_lossy().into_owned(),
+        stats,
+    )
+}
+
+fn summary_from_stats(
+    id: usize,
+    name: String,
+    info_hash: String,
+    save_path: String,
+    stats: &TorrentStats,
+) -> TorrentSummary {
     let (down, up, peers_connected, peers_seen) = stats
         .live
         .as_ref()
@@ -297,22 +314,23 @@ fn summarize(id: usize, h: &ManagedTorrent, stats: &TorrentStats) -> TorrentSumm
     );
     let is_initializing = matches!(stats.state, TorrentStatsState::Initializing { .. });
     let has_error = matches!(stats.state, TorrentStatsState::Error) || stats.error.is_some();
-    let info_hash = h.info_hash().as_string();
+    // While initializing, librqbit's progress_bytes counts bytes hash-checked, not bytes we have.
+    let downloaded = if is_initializing { 0 } else { stats.progress_bytes };
     TorrentSummary {
         id,
-        name: h.name().unwrap_or_else(|| info_hash.clone()),
+        name,
         info_hash,
         total_bytes: stats.total_bytes,
-        downloaded_bytes: stats.progress_bytes,
+        downloaded_bytes: downloaded,
         uploaded_bytes: stats.uploaded_bytes,
         progress: compute_progress(stats.progress_bytes, stats.total_bytes),
         status: derive_status(is_paused, stats.finished, has_error, is_initializing, up),
         download_speed_bps: down,
         upload_speed_bps: up,
-        eta_seconds: compute_eta(stats.total_bytes.saturating_sub(stats.progress_bytes), down),
+        eta_seconds: compute_eta(stats.total_bytes.saturating_sub(downloaded), down),
         peers_connected,
         peers_seen,
-        save_path: h.output_folder().to_string_lossy().into_owned(),
+        save_path,
         error: stats.error.clone(),
     }
 }
@@ -447,6 +465,25 @@ mod tests {
     }
 
     #[test]
+    fn test_summary_while_checking_shows_check_progress_but_no_downloaded_bytes() {
+        let stats = TorrentStats {
+            state: TorrentStatsState::Initializing { paused: false },
+            file_progress: vec![],
+            error: None,
+            progress_bytes: 750, // librqbit puts checked bytes here while initializing
+            uploaded_bytes: 0,
+            total_bytes: 1000,
+            finished: false,
+            live: None,
+        };
+        let s = summary_from_stats(1, "n".into(), "h".into(), "p".into(), &stats);
+        assert_eq!(s.status, TorrentStatus::Checking);
+        assert_eq!(s.progress, 75.0);
+        assert_eq!(s.downloaded_bytes, 0);
+        assert_eq!(s.eta_seconds, None);
+    }
+
+    #[test]
     fn test_kbps_to_bps_treats_none_and_zero_as_unlimited() {
         assert_eq!(kbps_to_bps(None), None);
         assert_eq!(kbps_to_bps(Some(0)), None);
@@ -485,6 +522,45 @@ mod tests {
         assert!(engine.get_torrent_details(999).is_err());
         assert!(engine.delete_torrent(999, false).await.is_err());
         assert!(engine.pause_torrent(999).await.is_err());
+        engine.shutdown().await;
+    }
+
+    /// Networked smoke test against a real, legal torrent (e.g. an Ubuntu ISO .torrent):
+    /// `E2E_TORRENT=path/to/file.torrent cargo test -- --ignored e2e`
+    /// Resolves it as a DHT-only magnet, waits for verified bytes, then removes it with its files.
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs network and E2E_TORRENT"]
+    async fn e2e_magnet_from_real_torrent_downloads_data() {
+        let path = std::env::var("E2E_TORRENT").expect("set E2E_TORRENT to a .torrent path");
+        let preview = read_torrent_preview(&path).unwrap();
+        let magnet = format!("magnet:?xt=urn:btih:{}", preview.info_hash);
+        let dir = TempDir::new().unwrap();
+        let engine =
+            TorrentEngine::new(dir.path().join("dl"), dir.path().join("session"), &AppSettings::default())
+                .await
+                .unwrap();
+
+        let added = tokio::time::timeout(Duration::from_secs(180), engine.add_magnet(&magnet, None))
+            .await
+            .expect("magnet metadata not resolved in time")
+            .unwrap();
+        assert_eq!(added.name, preview.name);
+        assert_eq!(added.total_bytes, preview.total_bytes);
+
+        let mut downloaded = 0;
+        for _ in 0..180 {
+            let s = engine.get_torrent_details(added.id).unwrap().summary;
+            downloaded = s.downloaded_bytes;
+            if downloaded > 0 {
+                println!("verified {downloaded} bytes, {} peers, {} B/s", s.peers_connected, s.download_speed_bps);
+                break;
+            }
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        }
+        assert!(downloaded > 0, "no data downloaded");
+        assert!(engine.list_torrents().global.dht_enabled);
+
+        engine.delete_torrent(added.id, true).await.unwrap();
         engine.shutdown().await;
     }
 
