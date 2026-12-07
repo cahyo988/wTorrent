@@ -14,23 +14,46 @@ A modern, open-source BitTorrent desktop client for Windows inspired by the gold
 [![Tauri](https://img.shields.io/badge/Tauri-v2-24c8db?style=flat-square&logo=tauri)](https://tauri.app)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-10b981?style=flat-square)](#contributing)
 
-[Download Latest Installer](https://github.com/cahyo988/wTorrent/releases/latest) · [Features](#why-wtorrent) · [Build from Source](#build-from-source) · [Roadmap & Contributing](#contributing)
+[Download Latest Installer](https://github.com/cahyo988/wTorrent/releases/latest) · [About](#about) · [Features](#highlights) · [Build from Source](#build-from-source) · [Roadmap & Contributing](#contributing)
+
+<br />
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/screenshot-light.png" />
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshot-dark.png" />
+  <img src="docs/assets/screenshot-dark.png" alt="wTorrent Desktop Interface" width="100%" />
+</picture>
 
 </div>
 
+<details>
+<summary>View both Dark &amp; Light themes</summary>
+<br />
+
+| Dark Mode (Default) | Light Mode |
+| :---: | :---: |
+| ![wTorrent Dark Mode](docs/assets/screenshot-dark.png) | ![wTorrent Light Mode](docs/assets/screenshot-light.png) |
+
+</details>
+
 ---
+
+## About
+
+**wTorrent** is a **100% free, open-source alternative** to commercial and paid BitTorrent clients such as **µTorrent Pro / Ad-Free** ($4.95–$19.95/yr), **BitTorrent Pro** ($6.95–$19.95/yr), **Vuze Plus** ($3.99/mo), and **Folx Pro** ($19.95).
+
+Many mainstream torrent apps lock basic quality-of-life essentials — like simply removing banner ads — behind recurring subscriptions, or bundle unwanted software in their installers. **wTorrent** rejects all of that: no paywalls, no subscriptions, no ads, and no telemetry. Just a fast, transparent, community-driven Windows BitTorrent client built with modern **Rust** and **Tauri v2**.
 
 ## Why wTorrent?
 
-Modern torrent clients shouldn't feel like adware, ship a 150 MB Chromium bundle, or clutter your screen with crypto pop-ups. **wTorrent** brings back the speed and simplicity you miss — built with modern Rust reliability under the hood.
-
-| | **wTorrent** | Typical Bloated Clients |
+| | **wTorrent** | Paid "Pro" Clients *(µTorrent Pro, BitTorrent Pro, Vuze Plus)* |
 | :--- | :--- | :--- |
+| **Price** | **Free forever ($0)** | $5 – $48 / year subscription |
 | **Installer Size** | **~3.5 MB** (NSIS) | 40 – 150+ MB |
-| **Ads & Bundled Offers** | **None. Ever.** | Banner ads, upsells, offers |
-| **Engine** | Native async **Rust** (`librqbit`) | Legacy C++ / heavy JS runtimes |
-| **Interface** | Clean dark/light UI, instant search & filters | Cluttered menus & sidebars |
-| **Source Code** | **100% Open Source** | Closed or ad-supported |
+| **Ads & Bundled Offers** | **None. Ever.** | Ads in free tier; paywall to remove |
+| **Engine** | Native async **Rust** (`librqbit`) | Closed legacy C++ / Java / heavy web wrappers |
+| **Interface** | Crisp dark & light UI, instant search & filters | Cluttered upsells & promotional banners |
+| **Source Code** | **100% Open Source** | Proprietary / closed source |
 
 ---
 
