@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+  <defs>
+    <!-- Deep obsidian-slate squircle backdrop -->
+    <linearGradient id="bgGrad" x1="120" y1="60" x2="900" y2="960" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#132038"/>
+      <stop offset="48%" stop-color="#0B1324"/>
+      <stop offset="100%" stop-color="#07111C"/>
+    </linearGradient>
+
+    <!-- Soft ambient cyan/emerald glow behind the emblem -->
+    <radialGradient id="ambientGlow" cx="512" cy="540" r="370" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#06B6D4" stop-opacity="0.28"/>
+      <stop offset="45%" stop-color="#2563EB" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#0B1324" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Subtle modern top-down ambient sheen (no harsh curve) -->
+    <linearGradient id="glassSheen" x1="512" y1="44" x2="512" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#93C5FD" stop-opacity="0.11"/>
+      <stop offset="45%" stop-color="#38BDF8" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="#0B1324" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Crisp beveled rim -->
+    <linearGradient id="rimGrad" x1="512" y1="44" x2="512" y2="980" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#93C5FD" stop-opacity="0.34"/>
+      <stop offset="45%" stop-color="#38BDF8" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0.22"/>
+    </linearGradient>
+
+    <!-- Vibrant w monogram gradient (Electric Blue -> Cyan -> Emerald) -->
+    <linearGradient id="wGrad" x1="210" y1="420" x2="820" y2="780" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="50%" stop-color="#06B6D4"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+
+    <!-- Crisp luminous downward arrow gradient -->
+    <linearGradient id="arrowGrad" x1="512" y1="200" x2="512" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="65%" stop-color="#E0F7FF"/>
+      <stop offset="100%" stop-color="#67E8F9"/>
+    </linearGradient>
+
+    <!-- Soft drop shadow for the foreground mark -->
+    <filter id="markShadow" x="120" y="120" width="784" height="784" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#020617" flood-opacity="0.58"/>
+    </filter>
+
+    <!-- Subtle outer shadow for the squircle -->
+    <filter id="tileShadow" x="0" y="0" width="1024" height="1024" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#020617" flood-opacity="0.34"/>
+    </filter>
+
+    <clipPath id="squircleClip">
+      <rect x="44" y="44" width="936" height="936" rx="224" ry="224"/>
+    </clipPath>
+  </defs>
+
+  <!-- Main rounded-square icon tile -->
+  <g filter="url(#tileShadow)">
+    <rect x="44" y="44" width="936" height="936" rx="224" ry="224" fill="url(#bgGrad)"/>
+  </g>
+
+  <!-- Internal lighting layers clipped to squircle -->
+  <g clip-path="url(#squircleClip)">
+    <rect x="44" y="44" width="936" height="936" fill="url(#ambientGlow)"/>
+    <rect x="44" y="44" width="936" height="460" fill="url(#glassSheen)"/>
+    <!-- Subtle concentric data-wave rings in deep background -->
+    <circle cx="512" cy="540" r="300" stroke="#38BDF8" stroke-opacity="0.06" stroke-width="2"/>
+    <circle cx="512" cy="540" r="415" stroke="#10B981" stroke-opacity="0.045" stroke-width="2"/>
+  </g>
+
+  <!-- Inner beveled border -->
+  <rect x="47" y="47" width="930" height="930" rx="221" ry="221" stroke="url(#rimGrad)" stroke-width="6"/>
+
+  <!-- Foreground emblem: Stylized W + Download Chevron -->
+  <g filter="url(#markShadow)">
+    <!-- Bold geometric "w" monogram -->
+    <path
+      d="M 224 436 L 344 770 L 512 566 L 680 770 L 800 436"
+      stroke="url(#wGrad)"
+      stroke-width="96"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+
+    <!-- Luminous download arrow descending into the center of the "w" -->
+    <path
+      d="M 512 216 L 512 406"
+      stroke="url(#arrowGrad)"
+      stroke-width="58"
+      stroke-linecap="round"
+    />
+    <path
+      d="M 424 330 L 512 418 L 600 330"
+      stroke="url(#arrowGrad)"
+      stroke-width="58"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </g>
+</svg>
