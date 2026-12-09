@@ -26,6 +26,18 @@ export default function Toolbar({
 }: Props) {
   return (
     <header className="flex items-center gap-1 border-b border-zinc-200 bg-zinc-50 px-2 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="flex items-center gap-2 pr-1">
+        <img
+          src="/wtorrent-logo.svg"
+          alt="wTorrent logo"
+          className="h-6 w-6 shrink-0"
+          draggable={false}
+        />
+        <span className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+          wTorrent
+        </span>
+      </div>
+      <Divider />
       <ToolButton icon={<FilePlus2 size={16} />} label="Add .torrent" onClick={onAddFile} />
       <ToolButton icon={<Magnet size={16} />} label="Add Magnet" onClick={onAddMagnet} />
       <Divider />

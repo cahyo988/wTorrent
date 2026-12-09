@@ -72,7 +72,7 @@ Many mainstream torrent apps lock basic quality-of-life essentials — like simp
 
 ## Download & Install
 
-1. Grab the latest Windows installer (`Torrent_0.1.0_x64-setup.exe`, ~3.5 MB) from the [**Releases page**](https://github.com/cahyo988/wTorrent/releases/latest).
+1. Grab the latest Windows installer (`wTorrent_0.1.0_x64-setup.exe`, ~3.5 MB) from the [**Releases page**](https://github.com/cahyo988/wTorrent/releases/latest).
 2. Run the installer and follow the setup wizard.
 3. Launch the app and allow network access if Windows Firewall prompts so peers can connect directly.
 
@@ -100,7 +100,7 @@ wTorrent/
     └── types/                  # TypeScript mirrors of Rust DTOs
 ```
 
-Session state and preferences are stored cleanly in `%APPDATA%\com.torrent.desktop\`.
+Session state and preferences are stored cleanly in `%APPDATA%\com.wtorrent.desktop\`.
 
 ---
 
@@ -128,7 +128,7 @@ npm run tauri build
 ```
 
 Artifacts are generated in:
-- `src-tauri/target/release/torrent.exe`
+- `src-tauri/target/release/wtorrent.exe`
 - `src-tauri/target/release/bundle/nsis/`
 
 ### Run Tests
@@ -152,7 +152,7 @@ E2E_TORRENT=path/to/legal.torrent cargo test --manifest-path src-tauri/Cargo.tom
 
 ### Ideas & Good First Issues
 
-- [ ] **Full `wTorrent` rebranding** — Update window title, `productName`, package names, and installer filename to `wTorrent`.
+- [x] **Full `wTorrent` rebranding** — Update window title, `productName`, package names, and installer filename to `wTorrent`.
 - [ ] **System tray & minimize-to-tray** — Keep seeding quietly in the background when closing the main window.
 - [ ] **Multi-file drag & drop** — Queue multiple dropped `.torrent` files instead of only the first one.
 - [ ] **Resizable detail panel** — Add a drag handle between the torrent table and the inspector panel.

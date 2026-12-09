@@ -31,6 +31,8 @@ vi.mock("./lib/tauri", async () => ({
 
 test("loads settings, applies the dark theme and shows polled torrents", async () => {
   render(<App />);
+  expect(screen.getByAltText("wTorrent logo")).toHaveAttribute("src", "/wtorrent-logo.svg");
+  expect(screen.getByText("wTorrent")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Add .torrent" })).toBeInTheDocument();
   expect(await screen.findByText("ubuntu-24.04-desktop-amd64.iso")).toBeInTheDocument();
   expect(document.documentElement).toHaveClass("dark");

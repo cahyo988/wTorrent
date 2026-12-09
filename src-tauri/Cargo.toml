@@ -1,5 +1,5 @@
 [package]
-name = "torrent"
+name = "wtorrent"
 version = "0.1.0"
 description = "Lightweight ad-free BitTorrent client"
 edition = "2021"
@@ -7,7 +7,7 @@ rust-version = "1.91"
 resolver = "3"
 
 [lib]
-name = "torrent_lib"
+name = "wtorrent_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
